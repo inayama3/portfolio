@@ -55,6 +55,10 @@ def load_calendar(path):
         url = os.environ.get("ZANTEI_ICS_URL", "").strip()
         if not url:
             sys.exit("ZANTEI_ICS_URL が設定されていません")
+        if not url.startswith("https://"):
+            # 値そのものは出さず、形だけ示す
+            sys.exit(f"ZANTEI_ICS_URL が https:// で始まっていません（{len(url)}文字・先頭 {url[:4]!r}）。"
+                     "Googleカレンダーの「iCal 形式の非公開 URL」を表示してからコピーし直してください")
         req = urllib.request.Request(url, headers={"User-Agent": "zantei-sync"})
         with urllib.request.urlopen(req, timeout=60) as r:
             data = r.read()
