@@ -1,0 +1,51 @@
+# 稲山敬純 2027年暫定スケジュール（miima.net/2027zantei）
+# Googleカレンダー「2027暫定」を1時間ごとに読み込み、2027zantei/data.json を更新する。
+# 必要なシークレット: ZANTEI_ICS_URL（カレンダーの「iCal形式の非公開URL」）
+name: 2027暫定スケジュール同期
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: zantei-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: ライブラリを入れる
+        run: pip install -q icalendar recurring-ical-events
+
+      - name: カレンダーから時間割を作る
+        env:
+          ZANTEI_ICS_URL: ${{ secrets.ZANTEI_ICS_URL }}
+        run: python .github/scripts/zantei_sync.py
+
+      - name: 変更があれば公開
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(git status --porcelain -- 2027zantei/data.json)" ]; then
+            echo "変更なし"; exit 0
+          fi
+          git config user.name "zantei-sync"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add 2027zantei/data.json
+          git commit -q -m "2027暫定スケジュール更新"
+          git pull --rebase -q
+          git push -q
+          # Actionsからのpushでは Pages が再ビルドされないことがあるので明示的に依頼する
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
